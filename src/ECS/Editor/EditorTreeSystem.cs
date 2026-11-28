@@ -117,7 +117,8 @@ public class EditorTreeSystem : SystemBase
     private void DrawEntity(Entity entity)
     {
         int rowIndex = VisibleRows.Count;
-        VisibleRows.Add(entity.Pid);
+        bool filteredOut = IsFilteredOut(in entity);
+        if (!filteredOut) VisibleRows.Add(entity.Pid);
         if (entity.Pid == AnchorPid) AnchorIndex = rowIndex;
 
         ImGui.PushID(entity.Id);
@@ -132,7 +133,7 @@ public class EditorTreeSystem : SystemBase
             headerColor = Color.Yellow * 0.7f;
         }
 
-        if (FilteredOut(in entity))
+        if (filteredOut)
         {
             headerColor ??= ImGui.GetStyleColor(ImGuiCol.Header);
             headerColor *= 0.7f;
@@ -209,7 +210,7 @@ public class EditorTreeSystem : SystemBase
         EditorSelection.SelectRange(VisibleRows, from, to, modifier);
     }
 
-    public bool FilteredOut(in Entity entity)
+    public bool IsFilteredOut(in Entity entity)
     {
         if (
         (IsEntityIdFilterActive() && entity.Id != FilterEntityId) ||

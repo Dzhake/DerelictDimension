@@ -11,21 +11,32 @@ public static class Settings
     public static bool ShowReloadWindow;
     public static bool ShowSettingsWindow;
     public static bool ShowDemoWindow;
+    public static bool ShowStyleEditor;
     public static bool ShowExplorer;
     public static bool ShowInspector;
     public static bool ShowB2Debug;
     public static bool ShowPerfMonitor;
+    public static bool ShowMetricsWindow;
 
     public static void Draw()
     {
         if (ShowSettingsWindow) SettingsWindow.Draw();
         if (ShowReloadWindow) DrawReloadWindow();
         if (ShowDemoWindow) ImGui.ShowDemoWindow();
+        if (ShowStyleEditor) DrawStyleEditor();
+        if (ShowMetricsWindow) ImGui.ShowMetricsWindow();
         if (ShowExplorer) EcGui.ExplorerWindow();
         if (ShowInspector) EcGui.InspectorWindow();
 
         if (ShowB2Debug) B2DebugWindow.Draw();
         if (ShowPerfMonitor) PerfMonitor.Draw();
+    }
+
+    private static void DrawStyleEditor()
+    {
+        ImGui.Begin("Style Editor"u8);
+        ImGui.ShowStyleEditor();
+        ImGui.End();
     }
 
     private static void DrawReloadWindow()

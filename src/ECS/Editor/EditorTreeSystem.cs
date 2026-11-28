@@ -1,6 +1,8 @@
 ﻿using Hexa.NET.ImGui;
 using Monod.ECS.Systems;
 using Monod.InputModule;
+using Monod.Utils.General;
+using System;
 using System.Collections.Generic;
 
 namespace DerelictDimension.ECS.Editor;
@@ -21,10 +23,12 @@ public class EditorTreeSystem : SystemBase
 
     public string FilterEntityName = "";
     public string FilterComponentNames = "";
-    public string FilterEntityId = "";
-    public string FilterEntityPid = "";
+    public int FilterEntityId = -1;
+    public long FilterEntityPid = -1;
     public bool ShowUnmatchingEntities = true;
     public bool ShowUnmatchingParentsEntities = true;
+
+    public StringComparison FilterStringComparison = StringComparison.OrdinalIgnoreCase;
 
     /// <summary>
     /// Id of the last entity clicked without multiselect active.
@@ -42,11 +46,18 @@ public class EditorTreeSystem : SystemBase
         PushStyles();
         ImGui.Begin("Entity Tree"u8);
 
-        ImGui.SeparatorText("Filters");
-        ImGui.InputText("Name", ref FilterEntityName, 100u);
-        ImGui.InputText("Id", ref FilterEntityId, 32u);
-        ImGui.InputText("Pid", ref FilterEntityPid, 32u);
-        ImGui.InputText("Components", ref FilterComponentNames, 100u);
+        ImGui.SeparatorText("Filters"u8);
+        if (ImGui.Button("Reset filters"u8))
+        {
+            FilterEntityName = "";
+            FilterEntityId = -1;
+            FilterEntityPid = -1;
+            FilterComponentNames = "";
+        }
+
+        ImGui.Checkbox("Show Unmatching Entities"u8, ref ShowUnmatchingEntities);
+        ImGui.Checkbox("Show Unmatching Parents Entities"u8, ref ShowUnmatchingParentsEntities);
+        DrawFilterInputs();
 
         ImGui.SeparatorText("Tree"u8);
         foreach (var entity in ctx.GetQuery(Queries.All).Entities)
@@ -63,6 +74,33 @@ public class EditorTreeSystem : SystemBase
             DoMultiselect = false;
             ApplyMultiselection();
         }
+    }
+
+    private void DrawFilterInputs()
+    {
+        var disabledColor = ImGui.GetStyleColor(ImGuiCol.FrameBg) * 0.8f;
+
+        bool entityNameFilterActive = IsEntityNameFilterActive();
+        if (!entityNameFilterActive) ImGui.PushStyleColor(ImGuiCol.FrameBg, disabledColor.PackedValue);
+        ImGui.InputText("Name"u8, ref FilterEntityName, 100u);
+        if (!entityNameFilterActive) ImGui.PopStyleColor();
+
+        bool entityIdFilterActive = IsEntityIdFilterActive();
+        if (!entityIdFilterActive) ImGui.PushStyleColor(ImGuiCol.FrameBg, disabledColor.PackedValue);
+        ImGui.InputInt("Id"u8, ref FilterEntityId);
+        if (!entityIdFilterActive) ImGui.PopStyleColor();
+
+        bool entityPidFilterActive = IsEntityPidFilterActive();
+        if (!entityPidFilterActive) ImGui.PushStyleColor(ImGuiCol.FrameBg, disabledColor.PackedValue);
+        ImGui.InputLong("Pid"u8, ref FilterEntityPid);
+        if (!entityPidFilterActive) ImGui.PopStyleColor();
+
+        /* TODO (dev qol: low :sob:) implement component names filter, probably just by iterating all components and checking if they name fits, but what if there's a better way?
+         * 
+         * bool componentNamesFilterActive = IsComponentNamesFilterActive();
+        if (!componentNamesFilterActive) ImGui.PushStyleColor(ImGuiCol.FrameBg, disabledColor.PackedValue);
+        ImGui.InputText("Components", ref FilterComponentNames, 100u);
+        if (!componentNamesFilterActive) ImGui.PopStyleColor();*/
     }
 
     public void PushStyles()
@@ -83,32 +121,44 @@ public class EditorTreeSystem : SystemBase
         if (entity.Pid == AnchorPid) AnchorIndex = rowIndex;
 
         ImGui.PushID(entity.Id);
-        bool pushedColor = false;
+        Color? headerColor = null;
+        var headerHoveredColor = Color.Yellow * 0.7f;
         if (EditorSelection.SelectedPids.Contains(entity.Pid))
         {
-            pushedColor = true;
-            ImGui.PushStyleColor(ImGuiCol.Header, (Color.MediumPurple * 0.5f).PackedValue);
+            headerColor = Color.MediumPurple * 0.8f;
         }
         else if (EditorSelection.HoveredPids.Contains(entity.Pid))
         {
-            pushedColor = true;
-            ImGui.PushStyleColor(ImGuiCol.Header, (Color.Yellow * 0.5f).PackedValue);
+            headerColor = Color.Yellow * 0.7f;
         }
+
+        if (FilteredOut(in entity))
+        {
+            headerColor ??= ImGui.GetStyleColor(ImGuiCol.Header);
+            headerColor *= 0.7f;
+            headerHoveredColor = Color.Yellow * 0.3f;
+        }
+
+        if (headerColor != null) ImGui.PushStyleColor(ImGuiCol.Header, headerColor.Value.PackedValue);
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, headerHoveredColor.PackedValue);
+
 
         const ImGuiTreeNodeFlags noChildrenFlags = ImGuiTreeNodeFlags.SpanFullWidth | ImGuiTreeNodeFlags.Leaf | ImGuiTreeNodeFlags.Bullet | ImGuiTreeNodeFlags.Framed;
         const ImGuiTreeNodeFlags hasChildrenFlags = ImGuiTreeNodeFlags.Framed | ImGuiTreeNodeFlags.OpenOnArrow | ImGuiTreeNodeFlags.SpanFullWidth;
+        var treeNodeFlags = entity.ChildCount == 0 ? noChildrenFlags : hasChildrenFlags;
+        treeNodeFlags |= ImGuiTreeNodeFlags.Selected;
 
-        ImGui.SetNextItemOpen(true);
-        bool open = ImGui.TreeNodeEx(entity.HasName ? entity.Name.value : "", entity.ChildCount == 0 ? noChildrenFlags : hasChildrenFlags);
+        //ImGui.SetNextItemOpen(true);
+        bool open = ImGui.TreeNodeEx(entity.HasName ? entity.Name.value : "", treeNodeFlags);
 
         if (ImGui.IsItemHovered())
             EditorSelection.HoveredPids.Add(entity.Pid);
 
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Left) && !ImGui.IsItemToggledOpen())
             OnEntityClicked(entity, rowIndex);
 
-        if (pushedColor)
-            ImGui.PopStyleColor();
+        if (headerColor != null) ImGui.PopStyleColor();
+        ImGui.PopStyleColor();
 
         if (open)
         {
@@ -158,4 +208,21 @@ public class EditorTreeSystem : SystemBase
 
         EditorSelection.SelectRange(VisibleRows, from, to, modifier);
     }
+
+    public bool FilteredOut(in Entity entity)
+    {
+        if (
+        (IsEntityIdFilterActive() && entity.Id != FilterEntityId) ||
+        (IsEntityPidFilterActive() && entity.Pid != FilterEntityPid) ||
+        (IsEntityNameFilterActive() && entity.HasName && !entity.Name.value.Contains(FilterEntityName, FilterStringComparison))
+        )
+            return true;
+
+        return false;
+    }
+
+    public bool IsEntityPidFilterActive() => FilterEntityPid != -1;
+    public bool IsEntityIdFilterActive() => FilterEntityId != -1;
+    public bool IsEntityNameFilterActive() => !string.IsNullOrEmpty(FilterEntityName);
+    public bool IsComponentNamesFilterActive() => !string.IsNullOrEmpty(FilterComponentNames);
 }

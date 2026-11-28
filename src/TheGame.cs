@@ -153,13 +153,13 @@ public class TheGame : MonodGame
             ModsToToggle.Clear();
         }*/
 
-        if (Input.KeyPressed(Key.F1)) Settings.ShowDemoWindow = !Settings.ShowDemoWindow;
+        if (Input.KeyPressed(Key.F1)) { if (!Input.IsCtrlDown()) Settings.ShowDemoWindow = !Settings.ShowDemoWindow; else Settings.ShowStyleEditor = !Settings.ShowStyleEditor; }
         if (Input.KeyPressed(Key.F2)) Settings.ShowSettingsWindow = !Settings.ShowSettingsWindow;
         if (Input.KeyPressed(Key.F3)) EditorTreeSystem.Show = !EditorTreeSystem.Show;
-        if (Input.KeyPressed(Key.F7)) { if (Input.CurState.Ctrl) Settings.ShowInspector = !Settings.ShowInspector; else Settings.ShowExplorer = !Settings.ShowExplorer; }
+        if (Input.KeyPressed(Key.F7)) { if (!Input.IsCtrlDown()) Settings.ShowInspector = !Settings.ShowInspector; else Settings.ShowExplorer = !Settings.ShowExplorer; }
         if (Input.KeyPressed(Key.F4)) Settings.ShowB2Debug = !Settings.ShowB2Debug;
         if (Input.KeyPressed(Key.F5)) Settings.ShowReloadWindow = !Settings.ShowReloadWindow;
-        if (Input.KeyPressed(Key.F6)) Settings.ShowPerfMonitor = !Settings.ShowPerfMonitor;
+        if (Input.KeyPressed(Key.F6)) { if (!Input.IsCtrlDown()) Settings.ShowPerfMonitor = !Settings.ShowPerfMonitor; else Settings.ShowMetricsWindow = !Settings.ShowMetricsWindow; }
         if (Input.KeyPressed(Key.F10))
         {
             if (EcsMain.CurrentStores == EcsStores.Main) EcsMain.SetStore(EcsStores.Editor);

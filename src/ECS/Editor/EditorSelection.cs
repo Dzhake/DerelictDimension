@@ -163,7 +163,7 @@ public static class EditorSelection
                 return new(0, 0, sprite.Texture.Width / Physics.PixelsInMeter, sprite.Texture.Height / Physics.PixelsInMeter);
         }
 
-        if (Settings.SelectMode == EditorSelectionMode.Position)
+        if (Settings.SelectMode >= EditorSelectionMode.Position)
             return new(Vector2.Zero, Settings.MinEntitySelectionBox);
 
         return new(Vector2.Zero, Vector2.Zero);

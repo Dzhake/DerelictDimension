@@ -156,7 +156,7 @@ public class EditorTreeSystem : SystemBase
             EditorSelection.HoveredPids.Add(entity.Pid);
 
         if (ImGui.IsItemClicked(ImGuiMouseButton.Left) && !ImGui.IsItemToggledOpen())
-            OnEntityClicked(entity, rowIndex);
+            OnEntityClicked(entity.Pid, rowIndex);
 
         if (headerColor != null) ImGui.PopStyleColor();
         ImGui.PopStyleColor();
@@ -171,11 +171,11 @@ public class EditorTreeSystem : SystemBase
         ImGui.PopID();
     }
 
-    private void OnEntityClicked(Entity entity, int rowIndex)
+    private void OnEntityClicked(long pid, int rowIndex)
     {
         bool ctrl = Input.IsCtrlDown();
         bool shift = Input.IsShiftDown();
-        bool isSelected = EditorSelection.SelectedPids.Contains(entity.Pid);
+        bool isSelected = EditorSelection.SelectedPids.Contains(pid);
         var modifier = ctrl ? isSelected ? SelectionModifier.Remove : SelectionModifier.Add : SelectionModifier.Replace;
 
         if (shift)
@@ -186,8 +186,8 @@ public class EditorTreeSystem : SystemBase
             return;
         }
 
-        EditorSelection.Select([entity], modifier);
-        AnchorPid = entity.Pid;
+        EditorSelection.Select([pid], modifier);
+        AnchorPid = pid;
     }
 
     private void ApplyMultiselection()

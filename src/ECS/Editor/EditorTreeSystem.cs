@@ -123,10 +123,12 @@ public class EditorTreeSystem : SystemBase
 
         ImGui.PushID(entity.Id);
         Color? headerColor = null;
+        var headerActiveColor = Color.MediumPurple;
         var headerHoveredColor = Color.Yellow * 0.7f;
         if (EditorSelection.SelectedPids.Contains(entity.Pid))
         {
-            headerColor = Color.MediumPurple * 0.8f;
+            headerColor = Color.MediumPurple * 0.7f;
+            headerHoveredColor = Color.MediumPurple * 0.9f;
         }
         else if (EditorSelection.HoveredPids.Contains(entity.Pid))
         {
@@ -137,11 +139,12 @@ public class EditorTreeSystem : SystemBase
         {
             headerColor ??= ImGui.GetStyleColor(ImGuiCol.Header);
             headerColor *= 0.7f;
-            headerHoveredColor = Color.Yellow * 0.3f;
+            headerHoveredColor = Color.Yellow * (3f / 7f);
         }
 
         if (headerColor != null) ImGui.PushStyleColor(ImGuiCol.Header, headerColor.Value.PackedValue);
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered, headerHoveredColor.PackedValue);
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive, headerActiveColor.PackedValue);
 
 
         const ImGuiTreeNodeFlags noChildrenFlags = ImGuiTreeNodeFlags.SpanFullWidth | ImGuiTreeNodeFlags.Leaf | ImGuiTreeNodeFlags.Bullet | ImGuiTreeNodeFlags.Framed;
@@ -159,7 +162,7 @@ public class EditorTreeSystem : SystemBase
             OnEntityClicked(entity.Pid, rowIndex);
 
         if (headerColor != null) ImGui.PopStyleColor();
-        ImGui.PopStyleColor();
+        ImGui.PopStyleColor(2);
 
         if (open)
         {

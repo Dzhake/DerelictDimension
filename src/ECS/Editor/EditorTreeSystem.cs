@@ -139,7 +139,7 @@ public class EditorTreeSystem : SystemBase
         {
             headerColor ??= ImGui.GetStyleColor(ImGuiCol.Header);
             headerColor *= 0.7f;
-            headerHoveredColor = Color.Yellow * (3f / 7f);
+            headerHoveredColor *= 3f / 7f;
         }
 
         if (headerColor != null) ImGui.PushStyleColor(ImGuiCol.Header, headerColor.Value.PackedValue);

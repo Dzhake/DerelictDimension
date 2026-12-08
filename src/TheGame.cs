@@ -1,6 +1,7 @@
 ﻿using DerelictDimension.Debug;
 using DerelictDimension.ECS;
 using DerelictDimension.ECS.Editor;
+using DerelictDimension.ECS.Editor.HistoryModule;
 using DerelictDimension.ECS.Prefabs;
 using DerelictDimension.ECS.Rewinding;
 using FontStashSharp;
@@ -171,6 +172,8 @@ public class TheGame : MonodGame
             float lightPianoVol = soloud.getVolume(LightPianoH);
             soloud.fadeVolume(LightPianoH, 1 - lightPianoVol, 0.5);
         }
+
+        HistoryInput.Update();
 
         Rebind?.Update();
 

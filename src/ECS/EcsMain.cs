@@ -1,4 +1,5 @@
 ﻿using DerelictDimension.ECS.Ai.Damage;
+using DerelictDimension.ECS.Ai.HumanParts;
 using DerelictDimension.ECS.Ai.Util;
 using DerelictDimension.ECS.Drawing;
 using DerelictDimension.ECS.Editor;

@@ -1,7 +1,8 @@
 ﻿using Hexa.NET.ImGui;
 using Monod.Graphics.Settings;
+using Monod.Utils.General;
 
-namespace DerelictDimension.Debug;
+namespace DerelictDimension.DevTools;
 
 public static class SettingsWindow
 {
@@ -56,13 +57,13 @@ public static class SettingsWindow
     private static void DisplaySelect()
     {
         var displays = GraphicsSettings.Displays;
-        float listboxHeight = ImGui.GetFrameHeightWithSpacing() * displays.Length;
+        float listboxHeight = ImGui.GetFrameHeight() + (ImGui.GetFrameHeightWithSpacing() * (displays.Length - 1));
         if (ImGui.BeginListBox("", new System.Numerics.Vector2(0, listboxHeight)))
         {
             for (int i = 0; i < displays.Length; i++)
             {
                 var display = displays[i];
-                if (ImGui.Selectable(display.FancyName, i == GraphicsSettings.SelectedDisplay))
+                if (ImGui.Selectable(Utf8Builder.String(display.FancyName), i == GraphicsSettings.SelectedDisplay))
                 {
                     GraphicsSettings.SelectedDisplay = i;
                     GraphicsSettings.ApplyWindowMode();
@@ -85,7 +86,7 @@ public static class SettingsWindow
 
         if (!windowed)
             ImGui.BeginDisabled();
-        ImGui.SeparatorText("Windowed mode settings");
+        ImGui.SeparatorText("Windowed mode settings"u8);
         ImGui.Text("Common window sizes:"u8);
         ImGui.Text("16x9: "u8);
         WindowSizeSelector(GraphicsSettings.CommonResolutions16x9);

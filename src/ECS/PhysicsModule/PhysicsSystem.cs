@@ -1,6 +1,6 @@
 ﻿using Box2D.NET;
-using DerelictDimension.ECS.Ai;
 using DerelictDimension.ECS.Ai.Damage;
+using DerelictDimension.ECS.Ai.HumanParts;
 using DerelictDimension.ECS.Ai.Objects;
 using DerelictDimension.ECS.PhysicsModule.Components;
 using DerelictDimension.Utils.Extensions;

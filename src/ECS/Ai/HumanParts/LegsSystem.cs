@@ -2,7 +2,7 @@
 using DerelictDimension.ECS.PhysicsModule.Components;
 using Monod.ECS.Systems;
 
-namespace DerelictDimension.ECS.Ai;
+namespace DerelictDimension.ECS.Ai.HumanParts;
 
 
 public class LegsSystem : SystemBase
@@ -11,9 +11,9 @@ public class LegsSystem : SystemBase
     {
         foreach (var entity in ctx.GetQuery(Queries.LegsTag).Entities)
         {
-            var parent = entity.Parent;
-            if (parent.IsNull) continue;
             if (!entity.HasComponent<AnimatedSpriteComponent>()) continue;
+            var parent = entity.Parent;
+            if (parent.IsNull || !parent.HasComponent<PhysicsBodyComponent>()) continue;
             float velocity = parent.GetComponent<PhysicsBodyComponent>().LinearVelocity.Length();
             if (velocity > 0.1f)
                 continue;

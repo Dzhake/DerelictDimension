@@ -5,7 +5,7 @@ using Monod.TimeModule;
 using Monod.Utils.Extensions;
 using System;
 
-namespace DerelictDimension.ECS.Ai;
+namespace DerelictDimension.ECS.Ai.HumanParts;
 
 public class BodySystem : SystemBase
 {

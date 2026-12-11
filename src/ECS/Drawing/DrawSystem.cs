@@ -51,6 +51,7 @@ public class DrawSystem : SystemGroup
         sb.Append($"Entities: {EcsMain.CurrentStore.Count}\n");
         var mousePos = Input.MousePos();
         sb.Append($"MousePos: {mousePos.X}, {mousePos.Y}\n");
+        sb.Append($"Draw alloc: {TheGame.GameDrawPerf.LastMemory}\n");
 
         sb.Append("Selected Entity Pids: ");
         foreach (long pid in EditorSelection.SelectedPids)

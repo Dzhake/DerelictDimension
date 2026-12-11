@@ -15,7 +15,7 @@ public class DrawSpriteSystem : SystemBase
         ctx.GetQuery(Queries.Sprite2D).ForEachEntityM(AddEntity, ctx);
     }
 
-    private void AddEntity(ref Sprite2D sprite, Entity entity, SystemCtx ctx)
+    private static void AddEntity(ref Sprite2D sprite, Entity entity, SystemCtx ctx)
     {
         if (sprite.Texture is null || !sprite.Visible) return;
         ctx.drawBatcher.Add(entity, Draw, entity.Data.Ensure<RenderDepth>(ctx.cb));

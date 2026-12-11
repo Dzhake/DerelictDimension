@@ -3,7 +3,7 @@ using Monod.ECS.DefaultComponents;
 using Monod.ECS.Systems;
 using Monod.Utils.Extensions;
 
-namespace DerelictDimension.ECS.Ai.Visual;
+namespace DerelictDimension.ECS.Ai.Util;
 
 public class ParentVelocityDirSystem : SystemBase
 {

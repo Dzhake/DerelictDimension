@@ -7,7 +7,7 @@ using Monod.InputModule;
 using Monod.TimeModule;
 using Monod.Utils.Extensions;
 
-namespace DerelictDimension.ECS.Ai;
+namespace DerelictDimension.ECS.Ai.HumanParts;
 
 public class PlayerAiSystem : SystemBase
 {

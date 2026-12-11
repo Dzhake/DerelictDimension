@@ -1,6 +1,7 @@
 ﻿using DerelictDimension.ECS.PhysicsModule;
+using Monod.Graphics;
 
-namespace Monod.Graphics;
+namespace DerelictDimension.Graphics;
 
 /// <summary>
 /// Helper class for converting coordinates from one space to another.

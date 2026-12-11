@@ -1,7 +1,7 @@
 ﻿using DerelictDimension.ECS.Drawing;
 using Hexa.NET.ImGui;
 
-namespace DerelictDimension.Debug;
+namespace DerelictDimension.DevTools;
 
 public static class B2DebugWindow
 {

@@ -21,6 +21,9 @@ public class EditorTreeSystem : SystemBase
     public int MultiselectIndex;
     public bool MultiselectIsAdditive;
 
+    public long DraggedPid = -1;
+    public long DraggedIntoPid = -1;
+
     public string FilterEntityName = "";
     public string FilterComponentNames = "";
     public int FilterEntityId = -1;
@@ -74,6 +77,11 @@ public class EditorTreeSystem : SystemBase
             DoMultiselect = false;
             ApplyMultiselection();
         }
+
+        if (DraggedIntoPid != -1)
+        {
+            ApplyDrag(ctx);
+        }
     }
 
     private void DrawFilterInputs()
@@ -122,6 +130,66 @@ public class EditorTreeSystem : SystemBase
         if (entity.Pid == AnchorPid) AnchorIndex = rowIndex;
 
         ImGui.PushID(entity.Id);
+        var headerColor = PushEntityColors(ref entity, filteredOut);
+
+        const ImGuiTreeNodeFlags noChildrenFlags = ImGuiTreeNodeFlags.SpanFullWidth | ImGuiTreeNodeFlags.Leaf | ImGuiTreeNodeFlags.Bullet | ImGuiTreeNodeFlags.Framed;
+        const ImGuiTreeNodeFlags hasChildrenFlags = ImGuiTreeNodeFlags.Framed | ImGuiTreeNodeFlags.OpenOnArrow | ImGuiTreeNodeFlags.SpanFullWidth;
+        var treeNodeFlags = entity.ChildCount == 0 ? noChildrenFlags : hasChildrenFlags;
+        treeNodeFlags |= ImGuiTreeNodeFlags.Selected;
+
+        bool open = ImGui.TreeNodeEx(entity.HasName ? entity.Name.value : "", treeNodeFlags);
+
+        if (ImGui.BeginDragDropTarget())
+        {
+            var payload = ImGui.AcceptDragDropPayload("ENTITY_NODE"u8);
+
+            if (IsValidPayload(payload) && payload.Delivery)
+                DraggedIntoPid = entity.Pid;
+
+            ImGui.EndDragDropTarget();
+        }
+
+
+        if (ImGui.IsItemHovered())
+            EditorSelection.HoveredPids.Add(entity.Pid);
+
+        if (ImGui.IsItemClicked(ImGuiMouseButton.Left) && !ImGui.IsItemToggledOpen())
+            OnEntityClicked(entity.Pid, rowIndex);
+
+        if (ImGui.BeginDragDropSource())
+        {
+            DraggedPid = entity.Pid;
+
+            ImGui.SetDragDropPayload("ENTITY_NODE"u8);
+
+            using var utfBuilder = Utf8Builder.Begin();
+            Utf8Builder.AppendString(entity.HasName ? entity.Name.value : "<Unnamed Entity>");
+            Utf8Builder.AppendFormat(entity.Pid);
+            ImGui.Text(utfBuilder.GetBuffer());
+
+            ImGui.EndDragDropSource();
+        }
+
+        if (headerColor != null) ImGui.PopStyleColor();
+        ImGui.PopStyleColor(2);
+
+        if (open)
+        {
+            foreach (var child in entity.ChildEntities)
+                DrawEntity(child);
+            ImGui.TreePop();
+        }
+
+        ImGui.PopID();
+    }
+
+    private static unsafe bool IsValidPayload(ImGuiPayloadPtr payload)
+    {
+        return payload.Handle != null;
+    }
+
+    private static Color? PushEntityColors(ref Entity entity, bool filteredOut)
+    {
         Color? headerColor = null;
         var headerActiveColor = Color.MediumPurple;
         var headerHoveredColor = Color.Yellow * 0.7f;
@@ -145,33 +213,7 @@ public class EditorTreeSystem : SystemBase
         if (headerColor != null) ImGui.PushStyleColor(ImGuiCol.Header, headerColor.Value.PackedValue);
         ImGui.PushStyleColor(ImGuiCol.HeaderHovered, headerHoveredColor.PackedValue);
         ImGui.PushStyleColor(ImGuiCol.HeaderActive, headerActiveColor.PackedValue);
-
-
-        const ImGuiTreeNodeFlags noChildrenFlags = ImGuiTreeNodeFlags.SpanFullWidth | ImGuiTreeNodeFlags.Leaf | ImGuiTreeNodeFlags.Bullet | ImGuiTreeNodeFlags.Framed;
-        const ImGuiTreeNodeFlags hasChildrenFlags = ImGuiTreeNodeFlags.Framed | ImGuiTreeNodeFlags.OpenOnArrow | ImGuiTreeNodeFlags.SpanFullWidth;
-        var treeNodeFlags = entity.ChildCount == 0 ? noChildrenFlags : hasChildrenFlags;
-        treeNodeFlags |= ImGuiTreeNodeFlags.Selected;
-
-        //ImGui.SetNextItemOpen(true);
-        bool open = ImGui.TreeNodeEx(entity.HasName ? entity.Name.value : "", treeNodeFlags);
-
-        if (ImGui.IsItemHovered())
-            EditorSelection.HoveredPids.Add(entity.Pid);
-
-        if (ImGui.IsItemClicked(ImGuiMouseButton.Left) && !ImGui.IsItemToggledOpen())
-            OnEntityClicked(entity.Pid, rowIndex);
-
-        if (headerColor != null) ImGui.PopStyleColor();
-        ImGui.PopStyleColor(2);
-
-        if (open)
-        {
-            foreach (var child in entity.ChildEntities)
-                DrawEntity(child);
-            ImGui.TreePop();
-        }
-
-        ImGui.PopID();
+        return headerColor;
     }
 
     private void OnEntityClicked(long pid, int rowIndex)
@@ -193,6 +235,23 @@ public class EditorTreeSystem : SystemBase
         AnchorPid = pid;
     }
 
+    public bool IsFilteredOut(in Entity entity)
+    {
+        if (
+        (IsEntityIdFilterActive() && entity.Id != FilterEntityId) ||
+        (IsEntityPidFilterActive() && entity.Pid != FilterEntityPid) ||
+        (IsEntityNameFilterActive() && entity.HasName && !entity.Name.value.Contains(FilterEntityName, FilterStringComparison))
+        )
+            return true;
+
+        return false;
+    }
+
+    public bool IsEntityPidFilterActive() => FilterEntityPid != -1;
+    public bool IsEntityIdFilterActive() => FilterEntityId != -1;
+    public bool IsEntityNameFilterActive() => !string.IsNullOrEmpty(FilterEntityName);
+    public bool IsComponentNamesFilterActive() => !string.IsNullOrEmpty(FilterComponentNames);
+
     private void ApplyMultiselection()
     {
         long clickedPid = VisibleRows[MultiselectIndex];
@@ -213,20 +272,16 @@ public class EditorTreeSystem : SystemBase
         EditorSelection.SelectRange(VisibleRows, from, to, modifier);
     }
 
-    public bool IsFilteredOut(in Entity entity)
+    private void ApplyDrag(SystemCtx ctx)
     {
-        if (
-        (IsEntityIdFilterActive() && entity.Id != FilterEntityId) ||
-        (IsEntityPidFilterActive() && entity.Pid != FilterEntityPid) ||
-        (IsEntityNameFilterActive() && entity.HasName && !entity.Name.value.Contains(FilterEntityName, FilterStringComparison))
-        )
-            return true;
+        var draggedEntity = ctx.Store.GetEntityByPid(DraggedPid);
+        var draggedIntoEntity = ctx.Store.GetEntityByPid(DraggedIntoPid);
 
-        return false;
+        if (!draggedEntity.Parent.IsNull)
+            draggedEntity.Parent.RemoveChild(draggedEntity);
+        draggedIntoEntity.AddChild(draggedEntity);
+
+        DraggedIntoPid = -1;
+        DraggedPid = -1;
     }
-
-    public bool IsEntityPidFilterActive() => FilterEntityPid != -1;
-    public bool IsEntityIdFilterActive() => FilterEntityId != -1;
-    public bool IsEntityNameFilterActive() => !string.IsNullOrEmpty(FilterEntityName);
-    public bool IsComponentNamesFilterActive() => !string.IsNullOrEmpty(FilterComponentNames);
 }

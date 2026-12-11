@@ -4,7 +4,7 @@ using Hexa.NET.ImGui;
 using Monod.AssetsModule;
 using Monod.ModsModule;
 
-namespace DerelictDimension.Debug;
+namespace DerelictDimension.DevTools;
 
 public static class Settings
 {

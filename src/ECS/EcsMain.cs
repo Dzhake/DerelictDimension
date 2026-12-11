@@ -1,6 +1,5 @@
-﻿using DerelictDimension.ECS.Ai;
-using DerelictDimension.ECS.Ai.Damage;
-using DerelictDimension.ECS.Ai.Visual;
+﻿using DerelictDimension.ECS.Ai.Damage;
+using DerelictDimension.ECS.Ai.Util;
 using DerelictDimension.ECS.Drawing;
 using DerelictDimension.ECS.Editor;
 using DerelictDimension.ECS.PhysicsModule;

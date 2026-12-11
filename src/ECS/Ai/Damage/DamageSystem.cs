@@ -1,4 +1,5 @@
 ﻿using Box2D.NET;
+using DerelictDimension.ECS.Ai.HumanParts;
 using DerelictDimension.ECS.Ai.Objects;
 using DerelictDimension.ECS.Drawing;
 using DerelictDimension.ECS.Links;

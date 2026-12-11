@@ -1,14 +1,16 @@
-﻿using DerelictDimension.Debug;
+﻿using DerelictDimension.DevTools;
 using DerelictDimension.ECS;
 using DerelictDimension.ECS.Editor;
 using DerelictDimension.ECS.Editor.HistoryModule;
 using DerelictDimension.ECS.Prefabs;
 using DerelictDimension.ECS.Rewinding;
+using DerelictDimension.Graphics;
 using FontStashSharp;
 using MLEM.Extended.Font;
 using MLEM.Font;
 using Monod;
 using Monod.AssetsModule;
+using Monod.ECS.Systems;
 using Monod.Graphics;
 using Monod.Graphics.Fonts;
 using Monod.InputModule;
@@ -52,6 +54,8 @@ public class TheGame : MonodGame
     public Wav? DarkPiano;
     public uint LightPianoH;
     public uint DarkPianoH;
+
+    public static SystemPerf GameDrawPerf = new(10);
 
 
 
@@ -186,8 +190,10 @@ public class TheGame : MonodGame
     /// <inheritdoc/>
     protected override void DrawM()
     {
+        var perfRes = new PerfResource();
         UpdateDrawSystems();
         Settings.Draw();
+        perfRes.ApplyTo(ref GameDrawPerf);
         //GenericFont? font = GlobalFonts.MenuFont;
         //DrawModMenu(font, ref transform);
     }

@@ -1,4 +1,5 @@
-﻿using Monod.ECS.DefaultComponents;
+﻿using DerelictDimension.Graphics;
+using Monod.ECS.DefaultComponents;
 using Monod.ECS.Systems;
 using Monod.Graphics;
 using Monod.InputModule;
@@ -7,7 +8,7 @@ using Monod.Utils.Extensions;
 using SDL3;
 using System;
 
-namespace DerelictDimension.ECS.Ai.Visual;
+namespace DerelictDimension.ECS.Ai.Util;
 
 public class LookAtMouseSystem : SystemBase
 {

@@ -52,8 +52,9 @@ public static class SystemsMonitor
         float msRatio = avgMs > 0f ? Math.Clamp(ms / avgMs, 0f, 2f) * 0.5f : 0f;
         float memRatio = avgMem > 0f ? Math.Clamp(memory / avgMem, 0f, 2f) * 0.5f : 0f;
 
+        using var utf8Builder = Utf8Builder.Begin();
         var memText = Utf8Builder.ByteSize(memory);
-        var msText = Utf8Builder.Ms(ms, memText.Length);
+        var msText = Utf8Builder.Ms(ms);
 
         float gap = ImGui.GetStyle().ItemSpacing.X;
         float memWidth = ImGui.CalcTextSize(memText).X;

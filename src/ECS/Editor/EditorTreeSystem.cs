@@ -1,5 +1,6 @@
 ﻿using Hexa.NET.ImGui;
 using Monod.ECS.Systems;
+using Monod.Graphics.ECS;
 using Monod.InputModule;
 using Monod.Utils.General;
 using System;
@@ -23,6 +24,7 @@ public class EditorTreeSystem : SystemBase
 
     public long DraggedPid = -1;
     public long DraggedIntoPid = -1;
+    public long DragInsertBeforePid = -1;
     public bool DragFinished;
 
     public string FilterEntityName = "";
@@ -142,10 +144,10 @@ public class EditorTreeSystem : SystemBase
         bool open = ImGui.TreeNodeEx(entity.HasName ? entity.Name.value : "", treeNodeFlags);
 
         var store = entity.Store;
-        bool isThisDropTargetValid = DraggedPid != -1 && !store.WouldCreateCycle(entity.Id, store.PidToId(DraggedPid));
-        if (!isThisDropTargetValid) ImGui.PushStyleColor(ImGuiCol.DragDropTarget, InvalidDragDropOutlineColor);
-        DrawEntityDragTarget(entity, isThisDropTargetValid);
-        if (!isThisDropTargetValid) ImGui.PopStyleColor();
+        if (!entity.Parent.IsNull && DraggedPid != entity.Pid)
+            DrawEntityInsertBeforeDragTarget(entity, store);
+
+        DrawEntityDragTarget(entity);
 
 
         if (ImGui.IsItemHovered())
@@ -168,8 +170,12 @@ public class EditorTreeSystem : SystemBase
         ImGui.PopID();
     }
 
-    private void DrawEntityDragTarget(Entity entity, bool isThisDropTargetValid)
+    private void DrawEntityDragTarget(Entity entity)
     {
+        var store = entity.Store;
+
+        bool isThisDropTargetValid = DraggedPid != -1 && !store.WouldCreateCycle(entity.Id, store.PidToId(DraggedPid));
+        if (!isThisDropTargetValid) ImGui.PushStyleColor(ImGuiCol.DragDropTarget, InvalidDragDropOutlineColor);
 
         if (ImGui.BeginDragDropTarget())
         {
@@ -178,12 +184,46 @@ public class EditorTreeSystem : SystemBase
             if (ImGui.IsValidPayload<EntityPayloadData>(payload))
             {
                 DraggedIntoPid = entity.Pid;
+                DragInsertBeforePid = -1;
                 if (isThisDropTargetValid && payload.Delivery)
                     DragFinished = true;
             }
 
             ImGui.EndDragDropTarget();
         }
+
+        if (!isThisDropTargetValid) ImGui.PopStyleColor();
+    }
+
+    private void DrawEntityInsertBeforeDragTarget(Entity entity, EntityStore store)
+    {
+        var rowMin = ImGui.GetItemRectMin();
+        var rowMax = ImGui.GetItemRectMax();
+        float gapHeight = ImGui.GetStyle().ItemSpacing.Y;
+        var bb = new ImRect(new System.Numerics.Vector2(rowMin.X, rowMin.Y - gapHeight - 1), new System.Numerics.Vector2(rowMax.X, rowMin.Y + 1));
+
+        bool isTargetValid = DraggedPid != -1 && DraggedPid != entity.Pid && !store.WouldCreateCycle(entity.Parent.Id, store.PidToId(DraggedPid));
+        if (!isTargetValid) ImGui.PushStyleColor(ImGuiCol.DragDropTarget, InvalidDragDropOutlineColor);
+
+        if (ImGuiP.BeginDragDropTargetCustom(bb, (uint)entity.Id))
+        {
+            var payload = ImGui.AcceptDragDropPayload<EntityPayloadData>(ImGuiDragDropFlags.AcceptBeforeDelivery | ImGuiDragDropFlags.AcceptNoDrawDefaultRect);
+
+            if (ImGui.IsValidPayload<EntityPayloadData>(payload))
+            {
+                DraggedIntoPid = entity.Parent.Pid;
+                DragInsertBeforePid = entity.Pid;
+                if (isTargetValid && payload.Delivery)
+                    DragFinished = true;
+            }
+
+            float y = rowMin.Y - (gapHeight * 0.5f);
+            ImGui.GetWindowDrawList().AddLine(new System.Numerics.Vector2(rowMin.X, y), new System.Numerics.Vector2(rowMax.X, y), ImGui.GetStyleColor(ImGuiCol.DragDropTarget).PackedValue, gapHeight);
+
+            ImGui.EndDragDropTarget();
+        }
+
+        if (!isTargetValid) ImGui.PopStyleColor();
     }
 
     private void DrawEntityDragSource(ref Entity entity, EntityStore store)
@@ -205,7 +245,7 @@ public class EditorTreeSystem : SystemBase
 
             if (DraggedIntoPid != -1 && DraggedIntoPid != DraggedPid && store.WouldCreateCycle(store.PidToId(DraggedIntoPid), store.PidToId(DraggedPid)))
             {
-                ImGui.TextColored(Color.Red.ToVector4().ToNumerics(), "Can't attach a parent to its child!"u8);
+                ImGui.TextColored(InvalidDragDropOutlineColor, "Can't attach a parent to its child!"u8);
             }
 
             ImGui.EndDragDropSource();
@@ -299,16 +339,33 @@ public class EditorTreeSystem : SystemBase
     private void ApplyDrag(SystemCtx ctx)
     {
         var draggedEntity = ctx.Store.GetEntityByPid(DraggedPid);
-        var draggedIntoEntity = ctx.Store.GetEntityByPid(DraggedIntoPid);
 
         if (!draggedEntity.Parent.IsNull)
             draggedEntity.Parent.RemoveChild(draggedEntity);
-        draggedIntoEntity.AddChild(draggedEntity);
+
+        if (DragInsertBeforePid != -1)
+        {
+            var insertBeforeEntity = ctx.Store.GetEntityByPid(DragInsertBeforePid);
+            var parent = insertBeforeEntity.Parent;
+
+            int insertIndex = 0;
+            foreach (int childId in parent.ChildIds)
+            {
+                if (childId == insertBeforeEntity.Id) break;
+                insertIndex++;
+            }
+
+            parent.InsertChild(insertIndex, draggedEntity);
+        }
+        else
+        {
+            var draggedIntoEntity = ctx.Store.GetEntityByPid(DraggedIntoPid);
+            draggedIntoEntity.AddChild(draggedEntity);
+        }
 
         DraggedIntoPid = -1;
+        DragInsertBeforePid = -1;
         DraggedPid = -1;
         DragFinished = false;
     }
 }
-
-

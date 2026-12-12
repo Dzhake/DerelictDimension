@@ -11,9 +11,9 @@ public class EditorTreeSystem : SystemBase
 {
     public static bool Show;
 
-    // TODO (perf:low) check if there's a better way to implement multiselection, because storing a really long list is probably not the best solution. Afaik IEnumerator allocates on each use, so something like enumerator which returns next entity from the query would be worse here.
+    // TODO (perf:low) check if there's a better way to implement multiselection, because storing a really long list is probably not the best solution. Tho afaik IEnumerator allocates on each use, so something like enumerator which returns next entity from the query would be worse here.
     /// <summary>
-    /// Entities visible in the tree, in order. Updated on render (probably contains info from the previous frame).
+    /// Entities visible in the tree, in order. Updated during render, cleared at the beginning of a frame.
     /// </summary>
     public readonly List<long> VisibleRows = new(1024);
 
@@ -23,6 +23,7 @@ public class EditorTreeSystem : SystemBase
 
     public long DraggedPid = -1;
     public long DraggedIntoPid = -1;
+    public bool DragFinished;
 
     public string FilterEntityName = "";
     public string FilterComponentNames = "";
@@ -32,6 +33,7 @@ public class EditorTreeSystem : SystemBase
     public bool ShowUnmatchingParentsEntities = true;
 
     public StringComparison FilterStringComparison = StringComparison.OrdinalIgnoreCase;
+    public static System.Numerics.Vector4 InvalidDragDropOutlineColor = Color.DarkGray.ToVector4().ToNumerics();
 
     /// <summary>
     /// Id of the last entity clicked without multiselect active.
@@ -78,7 +80,7 @@ public class EditorTreeSystem : SystemBase
             ApplyMultiselection();
         }
 
-        if (DraggedIntoPid != -1)
+        if (DragFinished)
         {
             ApplyDrag(ctx);
         }
@@ -114,7 +116,7 @@ public class EditorTreeSystem : SystemBase
     public void PushStyles()
     {
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, new System.Numerics.Vector2(4, 1));
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new System.Numerics.Vector2(8, 1));
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new System.Numerics.Vector2(8, 2));
     }
 
     public void PopStyles()
@@ -139,15 +141,11 @@ public class EditorTreeSystem : SystemBase
 
         bool open = ImGui.TreeNodeEx(entity.HasName ? entity.Name.value : "", treeNodeFlags);
 
-        if (ImGui.BeginDragDropTarget())
-        {
-            var payload = ImGui.AcceptDragDropPayload("ENTITY_NODE"u8);
-
-            if (IsValidPayload(payload) && payload.Delivery)
-                DraggedIntoPid = entity.Pid;
-
-            ImGui.EndDragDropTarget();
-        }
+        var store = entity.Store;
+        bool isThisDropTargetValid = DraggedPid != -1 && !store.WouldCreateCycle(entity.Id, store.PidToId(DraggedPid));
+        if (!isThisDropTargetValid) ImGui.PushStyleColor(ImGuiCol.DragDropTarget, InvalidDragDropOutlineColor);
+        DrawEntityDragTarget(entity, isThisDropTargetValid);
+        if (!isThisDropTargetValid) ImGui.PopStyleColor();
 
 
         if (ImGui.IsItemHovered())
@@ -155,20 +153,7 @@ public class EditorTreeSystem : SystemBase
 
         if (ImGui.IsItemClicked(ImGuiMouseButton.Left) && !ImGui.IsItemToggledOpen())
             OnEntityClicked(entity.Pid, rowIndex);
-
-        if (ImGui.BeginDragDropSource())
-        {
-            DraggedPid = entity.Pid;
-
-            ImGui.SetDragDropPayload("ENTITY_NODE"u8);
-
-            using var utfBuilder = Utf8Builder.Begin();
-            Utf8Builder.AppendString(entity.HasName ? entity.Name.value : "<Unnamed Entity>");
-            Utf8Builder.AppendFormat(entity.Pid);
-            ImGui.Text(utfBuilder.GetBuffer());
-
-            ImGui.EndDragDropSource();
-        }
+        DrawEntityDragSource(ref entity, store);
 
         if (headerColor != null) ImGui.PopStyleColor();
         ImGui.PopStyleColor(2);
@@ -183,9 +168,48 @@ public class EditorTreeSystem : SystemBase
         ImGui.PopID();
     }
 
-    private static unsafe bool IsValidPayload(ImGuiPayloadPtr payload)
+    private void DrawEntityDragTarget(Entity entity, bool isThisDropTargetValid)
     {
-        return payload.Handle != null;
+
+        if (ImGui.BeginDragDropTarget())
+        {
+            var payload = ImGui.AcceptDragDropPayload<EntityPayloadData>(ImGuiDragDropFlags.AcceptBeforeDelivery);
+
+            if (ImGui.IsValidPayload<EntityPayloadData>(payload))
+            {
+                DraggedIntoPid = entity.Pid;
+                if (isThisDropTargetValid && payload.Delivery)
+                    DragFinished = true;
+            }
+
+            ImGui.EndDragDropTarget();
+        }
+    }
+
+    private void DrawEntityDragSource(ref Entity entity, EntityStore store)
+    {
+        if (ImGui.BeginDragDropSource())
+        {
+            DraggedPid = entity.Pid;
+
+            ImGui.SetDragDropPayload(new EntityPayloadData() { Pid = entity.Pid });
+
+            var utfBuilder = Utf8Builder.Begin();
+            Utf8Builder.AppendString(entity.HasName ? entity.Name.value : "<Unnamed Entity>");
+            Utf8Builder.AppendRaw("\nPid: "u8);
+            Utf8Builder.AppendFormat(entity.Pid);
+            Utf8Builder.AppendRaw("\nId: "u8);
+            Utf8Builder.AppendFormat(entity.Id);
+            ImGui.Text(utfBuilder.GetBuffer());
+            utfBuilder.Dispose();
+
+            if (DraggedIntoPid != -1 && DraggedIntoPid != DraggedPid && store.WouldCreateCycle(store.PidToId(DraggedIntoPid), store.PidToId(DraggedPid)))
+            {
+                ImGui.TextColored(Color.Red.ToVector4().ToNumerics(), "Can't attach a parent to its child!"u8);
+            }
+
+            ImGui.EndDragDropSource();
+        }
     }
 
     private static Color? PushEntityColors(ref Entity entity, bool filteredOut)
@@ -258,7 +282,7 @@ public class EditorTreeSystem : SystemBase
         bool isSelected = EditorSelection.SelectedPids.Contains(clickedPid);
         var modifier = MultiselectIsAdditive ? isSelected ? SelectionModifier.Remove : SelectionModifier.Add : SelectionModifier.Replace;
 
-        // Anchor missing (deleted, or never set): degrade to a plain click.
+        // Anchor missing (probably deleted): do a plain click.
         if (AnchorIndex < 0)
         {
             EditorSelection.Select([clickedPid], modifier);
@@ -283,5 +307,8 @@ public class EditorTreeSystem : SystemBase
 
         DraggedIntoPid = -1;
         DraggedPid = -1;
+        DragFinished = false;
     }
 }
+
+

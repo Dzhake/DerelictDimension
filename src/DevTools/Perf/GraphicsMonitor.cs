@@ -27,34 +27,34 @@ public static class GraphicsMonitor
         var metrics = Renderer.device.Metrics;
         ImGui.Text("ClearCount: "u8);
         ImGui.SameLine();
-        ImGui.Text(metrics.ClearCount.ToString("G4"));
+        ImGui.Text(Utf8Builder.Format(metrics.ClearCount, "G4"));
 
         ImGui.Text("DrawCount: "u8);
         ImGui.SameLine();
-        ImGui.Text(metrics.DrawCount.ToString("G4"));
+        ImGui.Text(Utf8Builder.Format(metrics.DrawCount, "G4"));
 
         ImGui.Text("PixelShaderCount: "u8);
         ImGui.SameLine();
-        ImGui.Text(metrics.PixelShaderCount.ToString("G4"));
+        ImGui.Text(Utf8Builder.Format(metrics.PixelShaderCount, "G4"));
 
         ImGui.Text("PrimitiveCount: "u8);
         ImGui.SameLine();
-        ImGui.Text(metrics.PrimitiveCount.ToString("G4"));
+        ImGui.Text(Utf8Builder.Format(metrics.PrimitiveCount, "G4"));
 
         ImGui.Text("SpriteCount: "u8);
         ImGui.SameLine();
-        ImGui.Text(metrics.SpriteCount.ToString("G4"));
+        ImGui.Text(Utf8Builder.Format(metrics.SpriteCount, "G4"));
 
         ImGui.Text("TargetCount: "u8);
         ImGui.SameLine();
-        ImGui.Text(metrics.TargetCount.ToString("G4"));
+        ImGui.Text(Utf8Builder.Format(metrics.TargetCount, "G4"));
 
         ImGui.Text("TextureCount: "u8);
         ImGui.SameLine();
-        ImGui.Text(metrics.TextureCount.ToString("G4"));
+        ImGui.Text(Utf8Builder.Format(metrics.TextureCount, "G4"));
 
         ImGui.Text("VertexShaderCount: "u8);
         ImGui.SameLine();
-        ImGui.Text(metrics.VertexShaderCount.ToString("G4"));
+        ImGui.Text(Utf8Builder.Format(metrics.VertexShaderCount, "G4"));
     }
 }

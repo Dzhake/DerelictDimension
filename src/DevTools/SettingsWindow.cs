@@ -58,12 +58,12 @@ public static class SettingsWindow
     {
         var displays = GraphicsSettings.Displays;
         float listboxHeight = ImGui.GetFrameHeight() + (ImGui.GetFrameHeightWithSpacing() * (displays.Length - 1));
-        if (ImGui.BeginListBox("", new System.Numerics.Vector2(0, listboxHeight)))
+        if (ImGui.BeginListBox(string.Empty, new System.Numerics.Vector2(0, listboxHeight)))
         {
             for (int i = 0; i < displays.Length; i++)
             {
                 var display = displays[i];
-                if (ImGui.Selectable(Utf8Builder.String(display.FancyName), i == GraphicsSettings.SelectedDisplay))
+                if (ImGui.Selectable(display.FancyName, i == GraphicsSettings.SelectedDisplay))
                 {
                     GraphicsSettings.SelectedDisplay = i;
                     GraphicsSettings.ApplyWindowMode();
@@ -107,15 +107,22 @@ public static class SettingsWindow
 
     private static void WindowSizeSelector(Point[] sizes)
     {
+        using var utfBuilder = Utf8Builder.Begin();
         for (int i = 0; i < sizes.Length; i++)
         {
             ImGui.SameLine();
             var size = sizes[i];
-            if (ImGui.Button($"{size.X}x{size.Y}"))
+            Utf8Builder.AppendFormat(size.X);
+            Utf8Builder.AppendRaw("x"u8);
+            Utf8Builder.AppendFormat(size.Y);
+
+            if (ImGui.Button(utfBuilder.GetBuffer()))
             {
                 GraphicsSettings.WindowSize = size;
                 GraphicsSettings.ApplyWindowSize();
             }
+
+            utfBuilder.Reset();
         }
     }
 }

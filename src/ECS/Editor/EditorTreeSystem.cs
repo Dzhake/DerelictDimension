@@ -31,8 +31,15 @@ public class EditorTreeSystem : SystemBase
     public string FilterComponentNames = "";
     public int FilterEntityId = -1;
     public long FilterEntityPid = -1;
+    /// <summary>
+    /// While filtering, unmatching entities without matching descendants are rendered darkened. When false, they are not rendered at all.
+    /// </summary>
     public bool ShowUnmatchingEntities = true;
+    /// <summary>
+    /// While filtering, unmatching entities with matching descendants are rendered darkened. When false, they don't get a tree node: only their indentation is kept, children are rendered as if the node was open.
+    /// </summary>
     public bool ShowUnmatchingParentsEntities = true;
+
     /// <summary>
     /// Whether any filter is active. While true, tree open states are stored in the "Filter" id space, keeping the real per node states untouched.
     /// </summary>
@@ -40,7 +47,7 @@ public class EditorTreeSystem : SystemBase
     /// <summary>
     /// Pids of entities that have at least one descendant matching the active filters, updated every frame while filtering. Entities matching themselves are not included, those are checked directly through IsFilteredOut.
     /// </summary>
-    public readonly HashSet<long> FilterAutoOpenPids = new(256);
+    public readonly HashSet<long> EntitiesWithMatchingDescendant = new(256);
 
     public StringComparison FilterStringComparison = StringComparison.OrdinalIgnoreCase;
     public static System.Numerics.Vector4 InvalidDragDropOutlineColor = Color.DarkGray.ToVector4().ToNumerics();
@@ -148,9 +155,30 @@ public class EditorTreeSystem : SystemBase
 
     private void DrawEntity(Entity entity)
     {
-        int rowIndex = VisibleRows.Count;
         bool filteredOut = IsFilteredOut(in entity);
-        if (!filteredOut) VisibleRows.Add(entity.Pid);
+        bool hasMatchingDescendant = FilterActive && EntitiesWithMatchingDescendant.Contains(entity.Pid);
+
+        // Nothing to render: the entity doesn't match and nothing below it does either.
+        if (filteredOut && !ShowUnmatchingEntities && !hasMatchingDescendant) return;
+
+        // Unmatching entities that lead to matches are reduced to pure indentation: no tree node is drawn for them, children are rendered as if the node was open.
+        if (filteredOut && !ShowUnmatchingEntities && !ShowUnmatchingParentsEntities && hasMatchingDescendant)
+        {
+            // The id keeps children of different ghosted siblings apart, so their open states don't clash.
+            ImGui.PushID(entity.Id);
+            ImGui.TreePush("Tree"u8);
+
+            foreach (var child in entity.ChildEntities)
+                DrawEntity(child);
+
+            ImGui.TreePop();
+            ImGui.PopID();
+            return;
+        }
+
+        int rowIndex = VisibleRows.Count;
+        // Darkened entities are still rendered and clickable, so they are tracked like any other row.
+        VisibleRows.Add(entity.Pid);
         if (entity.Pid == AnchorPid) AnchorIndex = rowIndex;
 
         ImGui.PushID(entity.Id);
@@ -162,7 +190,7 @@ public class EditorTreeSystem : SystemBase
         treeNodeFlags |= ImGuiTreeNodeFlags.Selected;
 
         // While filtering, nodes that match or have a matching descendant are open by default.
-        if (FilterActive && entity.ChildCount > 0 && (!filteredOut || FilterAutoOpenPids.Contains(entity.Pid)))
+        if (FilterActive && entity.ChildCount > 0 && (!filteredOut || hasMatchingDescendant))
             treeNodeFlags |= ImGuiTreeNodeFlags.DefaultOpen;
 
         bool open = ImGui.TreeNodeEx(entity.HasName ? entity.Name.value : "", treeNodeFlags);
@@ -172,7 +200,6 @@ public class EditorTreeSystem : SystemBase
             DrawEntityInsertBeforeDragTarget(entity, store);
 
         DrawEntityDragTarget(entity);
-
 
         if (ImGui.IsItemHovered())
             EditorSelection.HoveredPids.Add(entity.Pid);
@@ -327,7 +354,7 @@ public class EditorTreeSystem : SystemBase
     {
         if ((IsEntityIdFilterActive() && entity.Id != FilterEntityId) ||
         (IsEntityPidFilterActive() && entity.Pid != FilterEntityPid) ||
-        (IsEntityNameFilterActive() && entity.HasName && !entity.Name.value.Contains(FilterEntityName, FilterStringComparison)))
+        (IsEntityNameFilterActive() && (!entity.HasName || !entity.Name.value.Contains(FilterEntityName, FilterStringComparison))))
             return true;
 
         return false;
@@ -337,14 +364,14 @@ public class EditorTreeSystem : SystemBase
 
     private void ComputeFilterAutoOpenPids(SystemCtx ctx)
     {
-        FilterAutoOpenPids.Clear();
+        EntitiesWithMatchingDescendant.Clear();
         foreach (var entity in ctx.GetQuery(Queries.All).Entities)
         {
             if (IsFilteredOut(in entity)) continue;
 
             // Mark the whole ancestor chain, stopping at an already marked parent, since that implies that every higher ancestor is already marked as well.
             var parent = entity.Parent;
-            while (!parent.IsNull && FilterAutoOpenPids.Add(parent.Pid))
+            while (!parent.IsNull && EntitiesWithMatchingDescendant.Add(parent.Pid))
                 parent = parent.Parent;
         }
     }

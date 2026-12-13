@@ -33,6 +33,14 @@ public class EditorTreeSystem : SystemBase
     public long FilterEntityPid = -1;
     public bool ShowUnmatchingEntities = true;
     public bool ShowUnmatchingParentsEntities = true;
+    /// <summary>
+    /// Whether any filter is active. While true, tree open states are stored in the "Filter" id space, keeping the real per node states untouched.
+    /// </summary>
+    public bool FilterActive;
+    /// <summary>
+    /// Pids of entities that have at least one descendant matching the active filters, updated every frame while filtering. Entities matching themselves are not included, those are checked directly through IsFilteredOut.
+    /// </summary>
+    public readonly HashSet<long> FilterAutoOpenPids = new(256);
 
     public StringComparison FilterStringComparison = StringComparison.OrdinalIgnoreCase;
     public static System.Numerics.Vector4 InvalidDragDropOutlineColor = Color.DarkGray.ToVector4().ToNumerics();
@@ -67,11 +75,23 @@ public class EditorTreeSystem : SystemBase
         DrawFilterInputs();
 
         ImGui.SeparatorText("Tree"u8);
+
+        FilterActive = IsAnyFilterActive();
+        if (FilterActive)
+        {
+            ComputeFilterAutoOpenPids(ctx);
+
+            // While any filter is active, push an extra id before the tree so that open states are read from and written to a separate storage location. The real per node states are never touched and are restored automatically once the filters are removed or reset.
+            ImGui.PushID("Filter"u8);
+        }
+
         foreach (var entity in ctx.GetQuery(Queries.All).Entities)
         {
             if (!entity.Parent.IsNull) continue;
             DrawEntity(entity);
         }
+
+        if (FilterActive) ImGui.PopID();
 
         ImGui.End();
         PopStyles();
@@ -140,6 +160,10 @@ public class EditorTreeSystem : SystemBase
         const ImGuiTreeNodeFlags hasChildrenFlags = ImGuiTreeNodeFlags.Framed | ImGuiTreeNodeFlags.OpenOnArrow | ImGuiTreeNodeFlags.SpanFullWidth;
         var treeNodeFlags = entity.ChildCount == 0 ? noChildrenFlags : hasChildrenFlags;
         treeNodeFlags |= ImGuiTreeNodeFlags.Selected;
+
+        // While filtering, nodes that match or have a matching descendant are open by default.
+        if (FilterActive && entity.ChildCount > 0 && (!filteredOut || FilterAutoOpenPids.Contains(entity.Pid)))
+            treeNodeFlags |= ImGuiTreeNodeFlags.DefaultOpen;
 
         bool open = ImGui.TreeNodeEx(entity.HasName ? entity.Name.value : "", treeNodeFlags);
 
@@ -301,14 +325,28 @@ public class EditorTreeSystem : SystemBase
 
     public bool IsFilteredOut(in Entity entity)
     {
-        if (
-        (IsEntityIdFilterActive() && entity.Id != FilterEntityId) ||
+        if ((IsEntityIdFilterActive() && entity.Id != FilterEntityId) ||
         (IsEntityPidFilterActive() && entity.Pid != FilterEntityPid) ||
-        (IsEntityNameFilterActive() && entity.HasName && !entity.Name.value.Contains(FilterEntityName, FilterStringComparison))
-        )
+        (IsEntityNameFilterActive() && entity.HasName && !entity.Name.value.Contains(FilterEntityName, FilterStringComparison)))
             return true;
 
         return false;
+    }
+
+    public bool IsAnyFilterActive() => IsEntityIdFilterActive() || IsEntityPidFilterActive() || IsEntityNameFilterActive() || IsComponentNamesFilterActive();
+
+    private void ComputeFilterAutoOpenPids(SystemCtx ctx)
+    {
+        FilterAutoOpenPids.Clear();
+        foreach (var entity in ctx.GetQuery(Queries.All).Entities)
+        {
+            if (IsFilteredOut(in entity)) continue;
+
+            // Mark the whole ancestor chain, stopping at an already marked parent, since that implies that every higher ancestor is already marked as well.
+            var parent = entity.Parent;
+            while (!parent.IsNull && FilterAutoOpenPids.Add(parent.Pid))
+                parent = parent.Parent;
+        }
     }
 
     public bool IsEntityPidFilterActive() => FilterEntityPid != -1;
@@ -322,7 +360,7 @@ public class EditorTreeSystem : SystemBase
         bool isSelected = EditorSelection.SelectedPids.Contains(clickedPid);
         var modifier = MultiselectIsAdditive ? isSelected ? SelectionModifier.Remove : SelectionModifier.Add : SelectionModifier.Replace;
 
-        // Anchor missing (probably deleted): do a plain click.
+        // Anchor missing (probably deleted): do a normal click.
         if (AnchorIndex < 0)
         {
             EditorSelection.Select([clickedPid], modifier);
